@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>高级练枪小游戏 | Aim Trainer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: #121212;
+            overflow: hidden;
+            cursor: none;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #game {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at center, #1a1a1a, #0a0a0a);
+        }
+
+        #crosshair {
+            position: fixed;
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+            z-index: 999;
+            transform: translate(-50%, -50%);
+            filter: drop-shadow(0 0 5px #00ff88);
+        }
+
+        .hud {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #00ff88;
+            font-size: 24px;
+            font-family: 'Arial', sans-serif;
+            font-weight: bold;
+            text-shadow: 0 0 10px #00ff88;
+            z-index: 100;
+            display: flex;
+            gap: 40px;
+        }
+
+        .target {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle, #ff3c57, #ff003c);
+            box-shadow: 0 0 20px #ff3c57, 0 0 40px #ff003c;
+            transition: transform 0.1s, left 0.8s linear, top 0.8s linear;
+            cursor: none;
+        }
+
+        .hit {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.8);
+            box-shadow: 0 0 30px white;
+            animation: hitEffect 0.4s forwards;
+            pointer-events: none;
+        }
+
+        @keyframes hitEffect {
+            0% { transform: scale(0.3); opacity: 1; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+
+        .start-menu {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #1e1e1e;
+            padding: 40px;
+            border-radius: 15px;
+            border: 2px solid #00ff88;
+            box-shadow: 0 0 30px #00ff88;
+            color: white;
+            text-align: center;
+            z-index: 200;
+        }
+
+        .start-menu h1 {
+            color: #00ff88;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px #00ff88;
+        }
+
+        .start-menu button {
+            padding: 12px 30px;
+            font-size: 18px;
+            background: #00ff88;
+            border: none;
+            border-radius: 8px;
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 10px;
+            transition: 0.2s;
+        }
+
+        .start-menu button:hover {
+            transform: scale(1.08);
+            box-shadow: 0 0 15px #00ff88;
+        }
+
+        .dead-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            color: #ff0000;
+            font-size: 80px;
+            font-weight: bold;
+            font-family: 'Arial', sans-serif;
+            text-shadow: 0 0 20px #ff0000;
+            opacity: 0;
+            animation: showDead 0.5s forwards;
+        }
+
+        @keyframes showDead {
+            0% { opacity: 0; }
+            100% { opacity: 1; }
+        }
+
+        .dead-image {
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 999;
+            display: none;
+        }
+
+        #musicBtn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            background: rgba(0,255,136,0.2);
+            border: 2px solid #00ff88;
+            border-radius: 20px;
+            color: #00ff88;
+            font-size: 14px;
+            cursor: pointer;
+            z-index: 300;
+        }
+
+        #musicBtn:hover {
+            background: rgba(0,255,136,0.4);
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game">
+        <div class="hud">
+            <div>命中: <span id="score">0</span></div>
+            <div>时间: <span id="time">60</span>s</div>
+        </div>
+
+        <img id="crosshair" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHZpZXdCb3g9IjAgMCAyMCAyMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48bGluZSB4MT0iMTAiIHkxPSIwIiB4Mj0iMTAiIHkyPSIyMCIgc3Ryb2tlPSIjMDBmZjg4IiBzdHJva2Utd2lkdGg9IjIiLz48bGluZSB4MT0iMCIgeTE9IjEwIiB4Mj0iMjAiIHkyPSIxMCIgc3Ryb2tlPSIjMDBmZjg4IiBzdHJva2Utd2lkdGg9IjIiLz48L3N2Zz4=">
+
+        <img class="dead-image" id="deadImage" src="https://p26-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/6948f41bbc5f48c692e0a335a5e16e65.png~tplv-a9rns2rl98-24:720:720.png?lk3s=8e244e95&rcl=202604231206299DE6E6E3EC63269BCAC9&rrcfp=8a172a1a&x-expires=1777521989&x-signature=vCMPU2kR5bnjviftqe8zFmO3L8k%3D" alt="dead">
+
+        <div class="start-menu">
+            <h1>高级练枪模拟器</h1>
+            <button onclick="startGame(500)">简单 🟢</button>
+            <button onclick="startGame(320)">中等 🟡</button>
+            <button onclick="startGame(100)">困难 🔴</button>
+            <button onclick="startGame(40)">职业 ⚫</button> <!-- 修改：60 → 40 -->
+            <button onclick="startDynamicGame()">动态 ⚡</button>
+        </div>
+    </div>
+
+    <button id="musicBtn" onclick="toggleMusic()">🔊 音乐: 开</button>
+
+    <script>
+        // ==================== 音乐系统 ====================
+        const AudioSys = {
+            ctx: null,
+            musicEnabled: true,
+            bgmPlaying: false,
+            bgmGain: null,
+            
+            init() {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            },
+            
+            playShoot() {
+                if (!this.musicEnabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(50, this.ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                osc.start(this.ctx.currentTime);
+                osc.stop(this.ctx.currentTime + 0.15);
+            },
+            
+            playHit() {
+                if (!this.musicEnabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, this.ctx.currentTime);
+                osc.frequency.setValueAtTime(1320, this.ctx.currentTime + 0.05);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.12);
+                osc.start(this.ctx.currentTime);
+                osc.stop(this.ctx.currentTime + 0.12);
+            },
+            
+            playError() {
+                if (!this.musicEnabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(80, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(40, this.ctx.currentTime + 0.8);
+                gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.8);
+                osc.start(this.ctx.currentTime);
+                osc.stop(this.ctx.currentTime + 0.8);
+                
+                setTimeout(() => {
+                    if (!this.musicEnabled || !this.ctx) return;
+                    const osc2 = this.ctx.createOscillator();
+                    const gain2 = this.ctx.createGain();
+                    osc2.connect(gain2);
+                    gain2.connect(this.ctx.destination);
+                    osc2.type = 'square';
+                    osc2.frequency.setValueAtTime(2000, this.ctx.currentTime);
+                    osc2.frequency.setValueAtTime(100, this.ctx.currentTime + 0.1);
+                    osc2.frequency.setValueAtTime(3000, this.ctx.currentTime + 0.2);
+                    gain2.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                    gain2.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.5);
+                    osc2.start(this.ctx.currentTime);
+                    osc2.stop(this.ctx.currentTime + 0.5);
+                }, 200);
+            },
+            
+            playSuccess() {
+                if (!this.musicEnabled || !this.ctx) return;
+                const notes = [523, 659, 784, 1047];
+                notes.forEach((freq, i) => {
+                    setTimeout(() => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                        gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                        osc.start(this.ctx.currentTime);
+                        osc.stop(this.ctx.currentTime + 0.3);
+                    }, i * 100);
+                });
+            },
+            
+            startBGM() {
+                if (!this.musicEnabled || !this.ctx || this.bgmPlaying) return;
+                this.bgmPlaying = true;
+                this.bgmGain = this.ctx.createGain();
+                this.bgmGain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                this.bgmGain.connect(this.ctx.destination);
+                
+                const playBeat = () => {
+                    if (!this.bgmPlaying || !gameRunning) return;
+                    const osc = this.ctx.createOscillator();
+                    osc.connect(this.bgmGain);
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(80, this.ctx.currentTime);
+                    this.bgmGain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                    this.bgmGain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+                    osc.start(this.ctx.currentTime);
+                    osc.stop(this.ctx.currentTime + 0.1);
+                    setTimeout(playBeat, 500);
+                };
+                playBeat();
+            },
+            
+            stopBGM() {
+                this.bgmPlaying = false;
+            },
+            
+            toggle() {
+                this.musicEnabled = !this.musicEnabled;
+                document.getElementById('musicBtn').textContent = 
+                    this.musicEnabled ? '🔊 音乐: 开' : '🔇 音乐: 关';
+                return this.musicEnabled;
+            }
+        };
+
+        document.addEventListener('click', () => {
+            if (!AudioSys.ctx) AudioSys.init();
+        }, { once: true });
+
+        function toggleMusic() {
+            AudioSys.toggle();
+        }
+
+        // ==================== 游戏逻辑 ====================
+        const game = document.getElementById('game');
+        const scoreText = document.getElementById('score');
+        const timeText = document.getElementById('time');
+        const crosshair = document.getElementById('crosshair');
+        const startMenu = document.querySelector('.start-menu');
+        const deadImage = document.getElementById('deadImage');
+        
+        let score = 0;
+        let time = 60;
+        let gameInterval;
+        let targetSize = 0;
+        const targetCount = 6;
+        const POINT_PER_TARGET = 100;
+        const MIN_SCORE = 10000;
+        let gameRunning = false;
+        let existingTargets = [];
+        let moveIntervals = [];
+        let pauseIntervals = [];
+        let timeoutDead = null;
+
+        document.addEventListener('mousemove', (e) => {
+            crosshair.style.left = e.clientX + 'px';
+            crosshair.style.top = e.clientY + 'px';
+        });
+
+        game.addEventListener('mousedown', () => {
+            if (gameRunning) AudioSys.playShoot();
+        });
+
+        function startGame(size) {
+            if(gameRunning) return;
+            AudioSys.init();
+            AudioSys.startBGM();
+            clearAllIntervals();
+            gameRunning = true;
+            targetSize = size;
+            score = 0;
+            time = 60;
+            scoreText.textContent = score;
+            timeText.textContent = time;
+            startMenu.style.display = 'none';
+            existingTargets = [];
+            createMultipleTargets();
+
+            gameInterval = setInterval(() => {
+                time--;
+                timeText.textContent = time;
+                if(time <= 0) endGame();
+            }, 1000);
+        }
+
+        function startDynamicGame() {
+            if(gameRunning) return;
+            AudioSys.init();
+            AudioSys.startBGM();
+            clearAllIntervals();
+            gameRunning = true;
+            targetSize = 40; // 修改：60 → 40（动态模式和职业模式保持一致）
+            score = 0;
+            time = 60;
+            scoreText.textContent = score;
+            timeText.textContent = time;
+            startMenu.style.display = 'none';
+            existingTargets = [];
+            deadImage.style.display = 'none';
+
+            for(let i=0; i<2; i++) {
+                createMovingTarget();
+            }
+
+            timeoutDead = setTimeout(() => {
+                if(score === 0 && gameRunning) {
+                    gameOverByMiss();
+                }
+            }, 10000);
+
+            gameInterval = setInterval(() => {
+                time--;
+                timeText.textContent = time;
+                if(time <= 0) endGame();
+            }, 1000);
+        }
+
+        function createMovingTarget() {
+            const target = document.createElement('div');
+            target.classList.add('target');
+            target.style.width = targetSize + 'px';
+            target.style.height = targetSize + 'px';
+
+            let x = Math.random() * (window.innerWidth - targetSize);
+            let y = Math.random() * (window.innerHeight - targetSize);
+            target.style.left = x + 'px';
+            target.style.top = y + 'px';
+
+            existingTargets.push({ x, y, element: target });
+            game.appendChild(target);
+
+            const move = () => {
+                if(!gameRunning) return;
+                let newX = Math.random() * (window.innerWidth - targetSize);
+                let newY = Math.random() * (window.innerHeight - targetSize);
+                target.style.left = newX + 'px';
+                target.style.top = newY + 'px';
+            };
+
+            const randomPauseMove = () => {
+                if(!gameRunning) return;
+                const delay = Math.random() * 1500 + 1000;
+                pauseIntervals.push(setTimeout(() => {
+                    move();
+                    randomPauseMove();
+                }, delay));
+            };
+
+            moveIntervals.push(setInterval(move, 1200));
+            move();
+            randomPauseMove();
+
+            target.addEventListener('mousedown', (e) => {
+                AudioSys.playHit();
+                score++;
+                scoreText.textContent = score;
+                showHitEffect(e.clientX, e.clientY);
+                
+                if(timeoutDead) {
+                    clearTimeout(timeoutDead);
+                    timeoutDead = null;
+                }
+                
+                target.remove();
+                existingTargets = existingTargets.filter(t => t.element !== target);
+                createMovingTarget();
+            });
+        }
+
+        function gameOverByMiss() {
+            AudioSys.stopBGM();
+            AudioSys.playError();
+            clearAllIntervals();
+            if(timeoutDead) clearTimeout(timeoutDead);
+            gameRunning = false;
+            
+            document.querySelectorAll('.target').forEach(t => t.remove());
+            crosshair.style.display = 'none';
+            document.querySelector('.hud').style.display = 'none';
+            
+            const deadScreen = document.createElement('div');
+            deadScreen.classList.add('dead-screen');
+            deadScreen.textContent = 'YOU DEAD';
+            game.appendChild(deadScreen);
+            
+            // 恐怖音效
+            const playHorrorSound = () => {
+                if (!AudioSys.musicEnabled || !AudioSys.ctx) return;
+                
+                for (let i = 0; i < 3; i++) {
+                    setTimeout(() => {
+                        const osc = AudioSys.ctx.createOscillator();
+                        const gain = AudioSys.ctx.createGain();
+                        osc.connect(gain);
+                        gain.connect(AudioSys.ctx.destination);
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(800 + Math.random() * 500, AudioSys.ctx.currentTime);
+                        osc.frequency.linearRampToValueAtTime(200 + Math.random() * 300, AudioSys.ctx.currentTime + 0.3);
+                        gain.gain.setValueAtTime(0.4, AudioSys.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.01, AudioSys.ctx.currentTime + 0.3);
+                        osc.start(AudioSys.ctx.currentTime);
+                        osc.stop(AudioSys.ctx.currentTime + 0.3);
+                    }, i * 150);
+                }
+                
+                setTimeout(() => {
+                    const osc2 = AudioSys.ctx.createOscillator();
+                    const gain2 = AudioSys.ctx.createGain();
+                    osc2.connect(gain2);
+                    gain2.connect(AudioSys.ctx.destination);
+                    osc2.type = 'sine';
+                    osc2.frequency.setValueAtTime(50, AudioSys.ctx.currentTime);
+                    osc2.frequency.setValueAtTime(30, AudioSys.ctx.currentTime + 2);
+                    gain2.gain.setValueAtTime(0.6, AudioSys.ctx.currentTime);
+                    gain2.gain.linearRampToValueAtTime(0.01, AudioSys.ctx.currentTime + 3);
+                    osc2.start(AudioSys.ctx.currentTime);
+                    osc2.stop(AudioSys.ctx.currentTime + 3);
+                }, 500);
+            };
+            
+            setTimeout(() => {
+                deadImage.style.display = 'block';
+                deadScreen.remove();
+                playHorrorSound();
+            }, 1000);
+            
+            setTimeout(() => {
+                location.reload();
+            }, 5000);
+        }
+
+        function clearAllIntervals() {
+            [gameInterval, ...moveIntervals, ...pauseIntervals].forEach(i => clearInterval(i));
+            moveIntervals = [];
+            pauseIntervals = [];
+        }
+
+        function createMultipleTargets() {
+            if(!gameRunning) return;
+            document.querySelectorAll('.target').forEach(t => t.remove());
+            existingTargets = [];
+            for(let i = 0; i < targetCount; i++) createSingleTarget();
+        }
+
+        function isOverlapping(newX, newY, size) {
+            const radius = size / 2;
+            const safeDistance = radius * 2.2;
+            for(let target of existingTargets) {
+                const dx = newX - target.x;
+                const dy = newY - target.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                if(distance < safeDistance) return true;
+            }
+            return false;
+        }
+
+        function createSingleTarget() {
+            const target = document.createElement('div');
+            target.classList.add('target');
+            let x, y, attempts = 0;
+            do {
+                x = Math.random() * (window.innerWidth - targetSize);
+                y = Math.random() * (window.innerHeight - targetSize);
+                attempts++;
+            } while (attempts < 50 && isOverlapping(x + targetSize/2, y + targetSize/2, targetSize));
+
+            existingTargets.push({
+                x: x + targetSize/2,
+                y: y + targetSize/2
+            });
+
+            target.style.width = targetSize + 'px';
+            target.style.height = targetSize + 'px';
+            target.style.left = x + 'px';
+            target.style.top = y + 'px';
+
+            target.addEventListener('mousedown', (e) => {
+                AudioSys.playHit();
+                score++;
+                scoreText.textContent = score;
+                showHitEffect(e.clientX, e.clientY);
+                target.remove();
+                const cx = parseFloat(target.style.left) + targetSize/2;
+                const cy = parseFloat(target.style.top) + targetSize/2;
+                existingTargets = existingTargets.filter(t => t.x !== cx || t.y !== cy);
+                createSingleTarget();
+            });
+
+            game.appendChild(target);
+        }
+
+        function showHitEffect(x, y) {
+            const hit = document.createElement('div');
+            hit.classList.add('hit');
+            hit.style.left = x + 'px';
+            hit.style.top = y + 'px';
+            game.appendChild(hit);
+            setTimeout(() => hit.remove(), 400);
+        }
+
+        function endGame() {
+            AudioSys.stopBGM();
+            clearAllIntervals();
+            if(timeoutDead) clearTimeout(timeoutDead);
+            gameRunning = false;
+            document.querySelectorAll('.target').forEach(t => t.remove());
+            const finalScore = score * POINT_PER_TARGET;
+
+            if(finalScore < MIN_SCORE) {
+                gameOverByMiss();
+            } else {
+                AudioSys.playSuccess();
+                startMenu.style.display = 'block';
+                startMenu.innerHTML = `
+                    <h1>游戏结束</h1>
+                    <h3 style="color:#fff">命中数量: ${score}</h3>
+                    <h2 style="color:#00ff88">最终得分: ${finalScore}</h2>
+                    <h3 style="color:#00ff88; margin: 10px 0;">恭喜！分数达标 🎉</h3>
+                    <button onclick="location.reload()">再来一局</button>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
